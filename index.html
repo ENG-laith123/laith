@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكي وجامع بيانات الحركة الميكانيكية | Mechanical Motion Simulator</title>
+    <style>
+        :root {
+            --bg-deep: #0b0d10;
+            --bg-container: #12161a;
+            --bg-card: #1a1f26;
+            --border-color: #2d3540;
+            --accent-blue: #4f92ff;
+            --text-main: #e3e8ec;
+            --text-muted: #7a8b9e;
+            --danger: #ff6b6b;
+            --safe: #51cf66;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* شاشة الترحيب السينمائية */
+        #welcome-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-deep);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        #welcome-screen h1 {
+            font-size: 30px;
+            color: var(--accent-blue);
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+            animation: pulse 1.5s infinite alternate;
+        }
+
+        #welcome-screen p {
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        /* الحاوية الرئيسية للتطبيق */
+        .app-container {
+            display: flex;
+            flex-direction: row-reverse;
+            width: 980px;
+            height: 540px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInApp 1s ease 2.2s forwards;
+        }
+
+        /* الجانب البصري الهندسي الجديد (محاكي الموجة والسرعة الحركية) */
+        .graphic-side {
+            width: 42%;
+            background-color: var(--bg-container);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-left: 1px solid var(--border-color);
+            position: relative;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .kinematic-radar {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            border: 2px dashed rgba(79, 146, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .kinematic-radar::before {
+            content: '';
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            border: 1px solid rgba(79, 146, 255, 0.5);
+            border-radius: 50%;
+        }
+
+        /* خط الرادار أو مؤشر الحركة الدوراني */
+        .radar-sweep {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 90px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-blue));
+            transform-origin: left center;
+            animation: sweep 4s linear infinite;
+        }
+
+        .radar-core {
+            width: 16px;
+            height: 16px;
+            background-color: var(--accent-blue);
+            border-radius: 50%;
+            box-shadow: 0 0 20px var(--accent-blue);
+            animation: pulse-core 2s infinite alternate;
+        }
+
+        .vector-text {
+            margin-top: 25px;
+            font-family: monospace;
+            font-size: 13px;
+            color: var(--accent-blue);
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        /* الجانب البرمجي ونظام الخطوات المتسلسلة */
+        .form-side {
+            width: 58%;
+            padding: 45px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .step {
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .step.active {
+            display: flex;
+            animation: slideInUp 0.4s ease forwards;
+        }
+
+        .step h2 {
+            font-size: 21px;
+            color: #ffffff;
+            margin: 0 0 5px 0;
+            font-weight: 600;
+        }
+
+        .step p.subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin: 0 0 10px 0;
+        }
+
+        label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: -8px;
+        }
+
+        input, select {
+            background-color: #222933;
+            border: 1px solid #3d4857;
+            padding: 13px 16px;
+            border-radius: 8px;
+            color: #ffffff;
+            font-size: 15px;
+            outline: none;
+            width: 100%;
+            box-sizing: border-box;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(79, 146, 255, 0.15);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-next {
+            background-color: var(--accent-blue);
+            color: #ffffff;
+            width: 100%;
+            text-align: center;
+        }
+
+        .btn-next:hover {
+            background-color: #3b76d4;
+        }
+
+        /* لوحة النتائج */
+        #result-box {
+            background-color: var(--bg-container);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 5px;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+
+        .alert-danger {
+            color: var(--danger);
+            background-color: rgba(255, 107, 107, 0.1);
+            padding: 12px;
+            border-right: 4px solid var(--danger);
+            border-radius: 6px;
+            font-weight: bold;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+
+        .alert-safe {
+            color: var(--safe);
+            background-color: rgba(81, 207, 102, 0.1);
+            padding: 12px;
+            border-right: 4px solid var(--safe);
+            border-radius: 6px;
+            font-weight: bold;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+
+        /* الحركات والأنيميشن للرادار الهندسي */
+        @keyframes pulse {
+            from { opacity: 0.5; }
+            to { opacity: 1; }
+        }
+        @keyframes pulse-core {
+            from { transform: scale(0.9); opacity: 0.7; }
+            to { transform: scale(1.2); opacity: 1; box-shadow: 0 0 30px var(--accent-blue); }
+        }
+        @keyframes sweep {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes slideInUp {
+            from { transform: translateY(15px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeInApp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- شاشة الترحيب السينمائية -->
+    <div id="welcome-screen">
+        <h1>محاكي الحركة الميكانيكية الذكي</h1>
+        <p>جاري تهيئة بيئة العمل الهندسية...</p>
+    </div>
+
+    <!-- الحاوية الرئيسية للتطبيق -->
+    <div class="app-container">
+        <!-- الجانب البصري الهندسي الحديث (رادار وسائط الحركة الحية) -->
+        <div class="graphic-side">
+            <div class="kinematic-radar">
+                <div class="radar-sweep"></div>
+                <div class="radar-core"></div>
+            </div>
+            <div class="vector-text">DYNAMICS.SYS // ACTIVE</div>
+        </div>
+
+        <!-- الجانب التفاعلي والخطوات المتسلسلة -->
+        <div class="form-side">
+            
+            <!-- الخطوة 1: اختيار المتغير -->
+            <div class="step active" id="step-1">
+                <h2>الخطوة 1: تحديد المجهول الهندسي</h2>
+                <p class="subtitle">اختر المتغير المراد حسابه وفق قوانين الميكانيكا الكلاسيكية.</p>
+                <select id="calc_choice">
+                    <option value="velocity">السرعة النهائية (v)</option>
+                    <option value="displacement">الإزاحة الكلية (x)</option>
+                    <option value="time">الزمن المستغرق (t)</option>
+                </select>
+                <div class="btn-group" style="margin-top: 20px;">
+                    <button class="btn-next" onclick="nextStep(1, 2)">التالي ➔</button>
+                </div>
+            </div>
+
+            <!-- الخطوة 2: المعطيات الديناميكية -->
+            <div class="step" id="step-2">
+                <h2 id="step-2-title">الخطوة 2: ادخل المعطيات الفيزيائية</h2>
+                <p class="subtitle">أدخل القيم الرقمية المطلوبة لبدء الحساب.</p>
+                
+                <div id="input-container-v0">
+                    <label>السرعة الابتدائية (v₀) بـ m/s:</label>
+                    <input type="number" id="v0" value="0">
+                </div>
+                
+                <div id="input-container-a" style="margin-top: 10px;">
+                    <label>التسارع الثابت (a) بـ m/s²:</label>
+                    <input type="number" id="a" value="9.81">
+                </div>
+                
+                <div id="input-container-t" style="margin-top: 10px;">
+                    <label>الزمن (t) بـ ثانية:</label>
+                    <input type="number" id="t" value="5">
+                </div>
+
+                <div id="input-container-v" style="margin-top: 10px; display: none;">
+                    <label>السرعة النهائية (v) بـ m/s:</label>
+                    <input type="number" id="v" value="50">
+                </div>
+
+                <div class="btn-group" style="margin-top: 15px;">
+                    <button class="btn-next" onclick="nextStep(2, 3)">التالي ➔</button>
+                </div>
+            </div>
+
+            <!-- الخطوة 3: حد الأمان -->
+            <div class="step" id="step-3">
+                <h2>الخطوة 3: عتبة الأمان الهندسية</h2>
+                <p class="subtitle">سيتم مقارنة الناتج النهائي بهذا الحد لإطلاق تحذيرات المخاطر.</p>
+                <label>حد الأمان الأقصى (Safety Limit):</label>
+                <input type="number" id="safety_limit" placeholder="مثال: 100" value="100" style="margin-top: 5px;">
+                <div class="btn-group" style="margin-top: 25px;">
+                    <button class="btn-next" onclick="runMechanicalEngine()" style="background-color: #2b8a3e;">تنفيذ المحاكاة وعمليات الحساب ⚙️</button>
+                </div>
+            </div>
+
+            <!-- الخطوة 4: التقرير النهائي -->
+            <div class="step" id="step-4">
+                <h2>التقرير الهندسي النهائي</h2>
+                <p class="subtitle">نتائج التحليل والمحاكاة المستندة للقوانين الفيزيائية.</p>
+                <div id="result-box">
+                    <!-- تتعبأ النتائج برمجياً -->
+                </div>
+                <div class="btn-group" style="margin-top: 15px;">
+                    <button class="btn-next" style="background-color: #2d3540;" onclick="resetApp()">محاكاة جديدة ↻</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // إخفاء شاشة الترحيب السينمائية بسلاسة بعد ثانيتين
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                const welcome = document.getElementById('welcome-screen');
+                welcome.style.opacity = '0';
+                setTimeout(() => {
+                    welcome.style.visibility = 'hidden';
+                }, 800);
+            }, 2000);
+        });
+
+        // نظام التنقل المتسلسل وإظهار/إخفاء الحقول ديناميكياً
+        function nextStep(current, next) {
+            document.getElementById(`step-${current}`).classList.remove('active');
+            document.getElementById(`step-${next}`).classList.add('active');
+
+            if(next === 2) {
+                const choice = document.getElementById('calc_choice').value;
+                document.getElementById('input-container-v0').style.display = 'block';
+                document.getElementById('input-container-a').style.display = 'block';
+                document.getElementById('input-container-t').style.display = 'block';
+                document.getElementById('input-container-v').style.display = 'none';
+
+                if(choice === 'velocity') {
+                    document.getElementById('input-container-v').style.display = 'none';
+                } else if(choice === 'displacement') {
+                    document.getElementById('input-container-v').style.display = 'none';
+                } else if(choice === 'time') {
+                    document.getElementById('input-container-t').style.display = 'none';
+                    document.getElementById('input-container-v').style.display = 'block';
+                }
+            }
+        }
+
+        // محرك الحسابات الفيزيائية الميكانيكية
+        function runMechanicalEngine() {
+            const choice = document.getElementById('calc_choice').value;
+            const v0 = parseFloat(document.getElementById('v0').value) || 0;
+            const a = parseFloat(document.getElementById('a').value) || 0;
+            const t = parseFloat(document.getElementById('t').value) || 0;
+            const safetyLimit = parseFloat(document.getElementById('safety_limit').value) || 100;
+
+            let resultVal = 0;
+            let message = '';
+            let formula = '';
+
+            if(choice === 'velocity') {
+                // v = v0 + a * t
+                resultVal = v0 + (a * t);
+                message = `السرعة النهائية المحسوبة (v) = ${resultVal.toFixed(2)} m/s`;
+                formula = "v = v₀ + a × t";
+            } else if(choice === 'displacement') {
+                // x = v0*t + 0.5*a*t^2
+                resultVal = (v0 * t) + (0.5 * a * (t * t));
+                message = `الإزاحة الكلية المحسوبة (x) = ${resultVal.toFixed(2)} meters`;
+                formula = "x = v₀t + ½at²";
+            } else if(choice === 'time') {
+                const v = parseFloat(document.getElementById('v').value) || 0;
+                if(a !== 0) {
+                    // t = (v - v0) / a
+                    resultVal = (v - v0) / a;
+                    message = `الزمن المستغرق المحسوب (t) = ${resultVal.toFixed(2)} seconds`;
+                    formula = "t = (v - v₀) / a";
+                } else {
+                    resultVal = 0;
+                    message = "خطأ رياضي: لا يمكن قسمة التغير في السرعة على تسارع يساوي صفراً.";
+                    formula = "غير متاح";
+                }
+            }
+
+            let isSafe = Math.abs(resultVal) <= safetyLimit;
+            let alertHtml = '';
+            
+            if(isSafe) {
+                alertHtml = `<div class="alert-safe">حالة مستقرة: القيمة الناتجة (${resultVal.toFixed(2)}) تقع ضمن حدود الأمان للمصنع.</div>`;
+            } else {
+                alertHtml = `<div class="alert-danger">تحذير ميكانيكي حرج: القيمة الناتجة (${resultVal.toFixed(2)}) تجاوزت حد الأمان (${safetyLimit})!</div>`;
+            }
+
+            document.getElementById('result-box').innerHTML = `
+                <p style="font-size: 15px; font-weight: bold; color: #ffffff; margin: 0 0 8px 0;">${message}</p>
+                <p style="font-size: 13px; color: #7a8b9e; margin: 0;">القانون المستخدم: ${formula}</p>
+                ${alertHtml}
+            `;
+
+            document.getElementById('step-3').classList.remove('active');
+            document.getElementById('step-4').classList.add('active');
+        }
+
+        function resetApp() {
+            document.getElementById('step-4').classList.remove('active');
+            document.getElementById('step-1').classList.add('active');
+        }
+    </script>
+</body>
+</html>
